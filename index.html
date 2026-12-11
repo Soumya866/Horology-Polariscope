@@ -1,0 +1,425 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>G1598 - Horology Polariscope</title>
+
+<style>
+*{
+ margin:0;
+ padding:0;
+ box-sizing:border-box;
+}
+
+body{
+ font-family:Arial,sans-serif;
+ background:#080d1b;
+ color:white;
+ min-height:100vh;
+}
+
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:22px 7%;
+ border-bottom:1px solid #263b55;
+ background:#101a2d;
+}
+
+.logo{
+ color:#6eeaff;
+ font-size:23px;
+ font-weight:bold;
+ letter-spacing:2px;
+}
+
+.nav{
+ color:#a9c4d9;
+ font-size:14px;
+}
+
+.hero{
+ text-align:center;
+ padding:65px 20px 45px;
+ background:radial-gradient(circle at center,#183b58 0%,#101b30 45%,#080d1b 100%);
+}
+
+.hero-tag{
+ display:inline-block;
+ color:#75edff;
+ border:1px solid #397e9c;
+ padding:8px 17px;
+ border-radius:30px;
+ font-size:12px;
+ letter-spacing:2px;
+ margin-bottom:20px;
+}
+
+.hero h1{
+ font-size:clamp(32px,6vw,58px);
+ color:#83eaff;
+ letter-spacing:3px;
+ margin-bottom:15px;
+}
+
+.hero p{
+ color:#c1d4e5;
+ max-width:650px;
+ margin:auto;
+ line-height:1.7;
+ font-size:16px;
+}
+
+.stats{
+ display:flex;
+ justify-content:center;
+ gap:18px;
+ flex-wrap:wrap;
+ margin-top:35px;
+}
+
+.stat{
+ background:#14263d;
+ border:1px solid #345875;
+ padding:15px 28px;
+ border-radius:12px;
+ min-width:130px;
+}
+
+.stat h2{
+ color:#6eeaff;
+ font-size:27px;
+}
+
+.stat p{
+ font-size:12px;
+ color:#b7c9da;
+ margin-top:5px;
+}
+
+main{
+ max-width:1200px;
+ margin:auto;
+ padding:35px 22px 60px;
+}
+
+.section-heading{
+ text-align:center;
+ margin-bottom:30px;
+}
+
+.section-heading h2{
+ color:#e5f7ff;
+ font-size:28px;
+ margin-bottom:10px;
+}
+
+.section-heading p{
+ color:#9eb5ca;
+ font-size:14px;
+}
+
+.level-grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(270px,1fr));
+ gap:22px;
+}
+
+.level-card{
+ background:linear-gradient(145deg,#172b43,#101a2b);
+ border:1px solid #34516e;
+ border-radius:17px;
+ padding:25px;
+ transition:.25s;
+ position:relative;
+ overflow:hidden;
+}
+
+.level-card:hover{
+ transform:translateY(-7px);
+ border-color:#62e7ff;
+ box-shadow:0 10px 30px #00cfff20;
+}
+
+.level-number{
+ color:#65eaff;
+ font-size:13px;
+ letter-spacing:2px;
+ margin-bottom:15px;
+}
+
+.level-icon{
+ font-size:38px;
+ margin-bottom:15px;
+}
+
+.level-card h3{
+ font-size:21px;
+ margin-bottom:12px;
+ color:#e4f7ff;
+}
+
+.level-card .description{
+ color:#a9c1d5;
+ font-size:14px;
+ line-height:1.6;
+ min-height:65px;
+}
+
+.phase-list{
+ margin:18px 0;
+ padding-left:20px;
+ color:#c5d9e9;
+ font-size:13px;
+ line-height:2;
+}
+
+.level-button{
+ display:block;
+ width:100%;
+ padding:13px;
+ border:none;
+ border-radius:8px;
+ background:#51d9ec;
+ color:#06121d;
+ font-weight:bold;
+ font-size:14px;
+ cursor:pointer;
+ transition:.2s;
+}
+
+.level-button:hover{
+ background:#a1f4ff;
+ transform:scale(1.02);
+}
+
+.progress-section{
+ margin-top:45px;
+ padding:25px;
+ background:#14243a;
+ border:1px solid #34516e;
+ border-radius:15px;
+}
+
+.progress-section h2{
+ color:#75eaff;
+ margin-bottom:15px;
+}
+
+.progress-section p{
+ color:#c0d2e1;
+ font-size:14px;
+ margin-bottom:13px;
+}
+
+.progress-bar{
+ width:100%;
+ height:13px;
+ background:#293b50;
+ border-radius:20px;
+ overflow:hidden;
+}
+
+.progress-fill{
+ height:100%;
+ width:0%;
+ background:linear-gradient(90deg,#35c9e7,#83f5cf);
+ transition:width .4s;
+}
+
+.progress-text{
+ margin-top:12px;
+ color:#7ceaff;
+ font-size:13px;
+}
+
+footer{
+ text-align:center;
+ padding:25px;
+ border-top:1px solid #263b55;
+ color:#8099b1;
+ font-size:13px;
+}
+
+@media(max-width:600px){
+ header{padding:18px 5%}
+ .nav{display:none}
+ .hero{padding-top:45px}
+ main{padding:25px 15px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">G1598</div>
+ <div class="nav">HOROLOGY POLARISCOPE | ADVENTURE GAME</div>
+</header>
+
+<section class="hero">
+
+ <div class="hero-tag">A CLOCKWORK ADVENTURE</div>
+
+ <h1>HOROLOGY POLARISCOPE</h1>
+
+ <p>
+ Explore mysterious clockwork chambers, discover hidden mechanisms,
+ overcome mechanical challenges and unlock the secrets of the
+ Horology Polariscope.
+ </p>
+
+ <div class="stats">
+  <div class="stat">
+   <h2>05</h2>
+   <p>LEVELS</p>
+  </div>
+
+  <div class="stat">
+   <h2>20</h2>
+   <p>PHASES</p>
+  </div>
+
+  <div class="stat">
+   <h2>01</h2>
+   <p>FINAL MISSION</p>
+  </div>
+ </div>
+
+</section>
+
+<main>
+
+ <div class="section-heading">
+  <h2>SELECT YOUR LEVEL</h2>
+  <p>Choose a level and begin your adventure.</p>
+ </div>
+
+ <div class="level-grid">
+
+  <div class="level-card">
+   <div class="level-number">LEVEL 01</div>
+   <div class="level-icon">⌚</div>
+   <h3>Polariscope Awakening</h3>
+   <p class="description">
+    Enter the ancient watch and discover the first hidden mechanisms.
+   </p>
+   <ul class="phase-list">
+    <li>Hidden Watch</li>
+    <li>Light Weaver</li>
+    <li>Invisible Pathways</li>
+    <li>Twin Guardians</li>
+   </ul>
+   <button class="level-button" onclick="openLevel(1)">
+    START LEVEL 1 →
+   </button>
+  </div>
+
+  <div class="level-card">
+   <div class="level-number">LEVEL 02</div>
+   <div class="level-icon">⚙️</div>
+   <h3>Escapement Escape</h3>
+   <p class="description">
+    Navigate the spring factory and overcome mechanical obstacles.
+   </p>
+   <ul class="phase-list">
+    <li>Spring Factory</li>
+    <li>Coil Runner</li>
+    <li>Escapement Control</li>
+    <li>Spring Escape</li>
+   </ul>
+   <button class="level-button" onclick="openLevel(2)">
+    START LEVEL 2 →
+   </button>
+  </div>
+
+  <div class="level-card">
+   <div class="level-number">LEVEL 03</div>
+   <div class="level-icon">🔷</div>
+   <h3>Gearbound Expedition</h3>
+   <p class="description">
+    Explore the gear chambers and solve synchronization challenges.
+   </p>
+   <ul class="phase-list">
+    <li>Gear Explorer</li>
+    <li>Crystal Bridges</li>
+    <li>Gear Synchronization</li>
+    <li>Moving Bridge</li>
+   </ul>
+   <button class="level-button" onclick="openLevel(3)">
+    START LEVEL 3 →
+   </button>
+  </div>
+
+  <div class="level-card">
+   <div class="level-number">LEVEL 04</div>
+   <div class="level-icon">🔄</div>
+   <h3>The Reversal Chamber</h3>
+   <p class="description">
+    Master rotating gears, moving conveyors and changing pathways.
+   </p>
+   <ul class="phase-list">
+    <li>Conveyor Dash</li>
+    <li>Gear Rotation</li>
+    <li>Light Reversal</li>
+    <li>Reversal Escape</li>
+   </ul>
+   <button class="level-button" onclick="openLevel(4)">
+    START LEVEL 4 →
+   </button>
+  </div>
+
+  <div class="level-card">
+   <div class="level-number">LEVEL 05</div>
+   <div class="level-icon">🌌</div>
+   <h3>Horology Final Frontier</h3>
+   <p class="description">
+    Face the ultimate challenges and unlock the final Horology portal.
+   </p>
+   <ul class="phase-list">
+    <li>Ancient Mechanism</li>
+    <li>Master of Filters</li>
+    <li>Mainspring Crisis</li>
+    <li>Horology Polariscope</li>
+   </ul>
+   <button class="level-button" onclick="openLevel(5)">
+    START LEVEL 5 →
+   </button>
+  </div>
+
+ </div>
+
+ <section class="progress-section">
+  <h2>YOUR ADVENTURE</h2>
+  <p>Explore all five levels and complete all twenty phases.</p>
+
+  <div class="progress-bar">
+   <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="progress-text" id="progressText">
+   Ready to begin — 0 of 20 phases completed.
+  </div>
+ </section>
+
+</main>
+
+<footer>
+ G1598: HOROLOGY POLARISCOPE
+ <br><br>
+ A CLOCKWORK ADVENTURE • 5 LEVELS • 20 PHASES
+</footer>
+
+<script>
+
+function openLevel(number){
+ window.location.href="level"+number+".html";
+}
+
+</script>
+
+</body>
+</html>

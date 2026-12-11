@@ -1,0 +1,318 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gearbound Expedition - Level 3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:white;font-family:Arial,sans-serif;text-align:center}
+header{padding:12px;background:#202b40}
+h1{margin:5px;color:#f7cb70}
+#hud{display:flex;justify-content:center;gap:25px;flex-wrap:wrap;padding:12px}
+canvas{display:block;margin:auto;background:#172337;border:3px solid #8295b5;max-width:96%;width:900px}
+#controls{padding:12px;color:#dce6f7}
+button{padding:10px 18px;margin:5px;border:0;border-radius:8px;background:#e9b957;color:#182033;font-weight:bold;cursor:pointer}
+#message{min-height:28px;color:#ffdb82;font-weight:bold;padding:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>GEARBOUND EXPEDITION</h1>
+<p id="phaseName">Phase 9 - The Shadow Mine</p>
+</header>
+
+<div id="hud">
+<span id="phase">Phase: 9</span>
+<span id="score">Score: 0</span>
+<span id="lives">Lives: 3</span>
+</div>
+
+<canvas id="game" width="900" height="520"></canvas>
+<div id="message">Explore the mine. Press L to reveal hidden paths.</div>
+<div id="controls">
+Move: A / D or Arrow Keys |
+Jump: Space / W / Up |
+Special action: L |
+Restart: R
+<br>
+<button onclick="restart()">RESTART PHASE</button>
+<button onclick="goHome()">DASHBOARD</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
+
+let phase=9,score=0,lives=3,done=false;
+let keys={},player,objects=[],platforms=[],hazards=[];
+let camera=0,frame=0,lantern=false,cartMode=false;
+let books=[],bookOrder=[],bookIndex=0,cartSpeed=0;
+let skyPlatforms=[],lastTime=0;
+
+function resetPlayer(x=60,y=420){
+ player={x,y,w:28,h:38,vx:0,vy:0,on:false};
+}
+function message(t){$("message").textContent=t}
+function setup(){
+ done=false;frame=0;camera=0;lantern=false;cartMode=false;
+ objects=[];platforms=[];hazards=[];
+ books=[];bookIndex=0;cartSpeed=0;
+ resetPlayer();
+ if(phase===9){
+  $("phaseName").textContent="Phase 9 - The Shadow Mine";
+  message("Press L to turn on your lantern and reveal the hidden platforms.");
+  platforms=[{x:0,y:475,w:900,h:45},{x:260,y:390,w:130,h:15},{x:500,y:320,w:130,h:15},{x:720,y:390,w:130,h:15}];
+  objects=[{x:180,y:435,type:"lamp"},{x:330,y:350,type:"key"},{x:570,y:280,type:"key"},{x:780,y:350,type:"key"}];
+ }else if(phase===10){
+  $("phaseName").textContent="Phase 10 - Railway Escape";
+  resetPlayer(60,420);
+  cartMode=true;cartSpeed=3;
+  message("Ride the cart! Press SPACE to jump over railway obstacles.");
+  platforms=[{x:0,y:470,w:900,h:50}];
+  hazards=[{x:260,y:425,w:40,h:45},{x:500,y:405,w:45,h:65},{x:740,y:425,w:40,h:45}];
+  objects=[{x:400,y:420,type:"star"},{x:650,y:420,type:"star"}];
+ }else if(phase===11){
+  $("phaseName").textContent="Phase 11 - The Forgotten Library";
+  message("Find the books in the correct order: SUN, MOON, STAR. Press F near a book.");
+  platforms=[{x:0,y:475,w:900,h:45},{x:160,y:390,w:150,h:15},{x:390,y:320,w:150,h:15},{x:650,y:390,w:150,h:15}];
+  books=[
+   {x:220,y:350,name:"MOON"},
+   {x:450,y:280,name:"SUN"},
+   {x:710,y:350,name:"STAR"}
+  ];
+ }else if(phase===12){
+  $("phaseName").textContent="Phase 12 - Skyfall Journey";
+  message("Jump across the floating islands and reach the portal!");
+  resetPlayer(40,420);
+  platforms=[
+   {x:0,y:475,w:150,h:45},
+   {x:190,y:405,w:110,h:16},
+   {x:350,y:335,w:110,h:16},
+   {x:510,y:270,w:110,h:16},
+   {x:670,y:340,w:110,h:16},
+   {x:820,y:405,w:80,h:16}
+  ];
+  objects=[{x:860,y:355,type:"portal"}];
+  hazards=[{x:300,y:455,w:30,h:20},{x:470,y:455,w:30,h:20},{x:650,y:455,w:30,h:20}];
+ }
+ updateHUD();
+}
+function updateHUD(){
+ $("phase").textContent="Phase: "+phase;
+ $("score").textContent="Score: "+score;
+ $("lives").textContent="Lives: "+lives;
+}
+function restart(){setup()}
+function goHome(){location.href="./index.html"}
+function complete(){
+ if(done)return;
+ done=true;
+ score+=100;updateHUD();
+ if(phase<12){
+  message("Phase completed! Preparing the next challenge...");
+  setTimeout(()=>{phase++;setup()},1600);
+ }else{
+  message("LEVEL 3 COMPLETED! Returning to dashboard...");
+  setTimeout(()=>location.href="./index.html",2200);
+ }
+}
+function loseLife(){
+ if(done)return;
+ lives--;updateHUD();
+ if(lives<=0){
+  message("Out of lives! Restart this phase.");
+  done=true;
+ }else{
+  resetPlayer(40,420);
+  message("Try again! You have "+lives+" lives left.");
+ }
+}
+function rect(a,b){
+ return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function action(){
+ if(phase===9){
+  lantern=!lantern;
+  message(lantern?"Lantern ON - hidden paths are visible!":"Lantern OFF");
+ }
+ if(phase===11){
+  let b=books.find(v=>Math.abs(player.x-v.x)<55&&Math.abs(player.y-v.y)<65);
+  if(!b)return;
+  const correct=["SUN","MOON","STAR"];
+  if(b.name===correct[bookIndex]){
+   b.found=true;bookIndex++;score+=20;updateHUD();
+   message("Correct book! "+bookIndex+"/3 found.");
+   if(bookIndex===3)complete();
+  }else{
+   message("Wrong book! Read the clue: SUN, then MOON, then STAR.");
+  }
+ }
+}
+function move(){
+ if(done)return;
+ const left=keys["arrowleft"]||keys["a"];
+ const right=keys["arrowright"]||keys["d"];
+ if(cartMode){
+  player.x+=cartSpeed;
+  if(keys[" "]&&!player.on)player.vy=-12;
+  if(keys[" "]&&player.on)player.vy=-12;
+  if(player.x>870)player.x=870;
+ }else{
+  player.vx=left?-4:right?4:0;
+  player.x+=player.vx;
+ }
+ if(keys[" "]||keys["w"]||keys["arrowup"]){
+  if(player.on){player.vy=-12;player.on=false}
+ }
+ player.vy+=0.55;
+ player.y+=player.vy;
+ player.on=false;
+ for(const p of platforms){
+  if(player.vy>=0&&player.x+player.w>p.x&&player.x<p.x+p.w&&player.y+player.h>=p.y&&player.y+player.h-player.vy<=p.y){
+   player.y=p.y-player.h;player.vy=0;player.on=true;
+  }
+ }
+ player.x=Math.max(0,Math.min(872,player.x));
+ if(player.y>540)loseLife();
+ for(const h of hazards){
+  if(rect(player,h)){
+   if(phase===10||phase===12)loseLife();
+  }
+ }
+ if(phase===9){
+  for(const o of objects){
+   if(o.type==="key"&&!o.found&&rect(player,{x:o.x,y:o.y,w:24,h:24})){
+    if(lantern){o.found=true;score+=20;updateHUD();message("Mine fragment discovered!")}
+    else message("Turn on your lantern to reveal the fragment.");
+   }
+  }
+  if(objects.filter(o=>o.type==="key"&&o.found).length===3&&player.x>830)complete();
+ }
+ if(phase===10){
+  for(const o of objects){
+   if(o.type==="star"&&!o.found&&rect(player,{x:o.x,y:o.y,w:24,h:24})){
+    o.found=true;score+=20;updateHUD();
+   }
+  }
+  if(player.x>=850)complete();
+ }
+ if(phase===12&&player.x>820&&player.y<440)complete();
+}
+function drawBackground(){
+ if(phase===9){
+  ctx.fillStyle="#17202d";ctx.fillRect(0,0,900,520);
+  for(let i=0;i<15;i++){
+   ctx.fillStyle="#29384a";
+   ctx.beginPath();ctx.arc(i*75,30+(i%3)*15,35,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle="#f2ce73";ctx.font="18px Arial";ctx.fillText("SHADOW MINE",20,35);
+ }else if(phase===10){
+  ctx.fillStyle="#222b36";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#9b7d57";ctx.fillRect(0,450,900,8);
+  ctx.fillStyle="#7d8c9d";
+  for(let x=0;x<900;x+=45){ctx.fillRect(x,465,8,35)}
+  ctx.fillStyle="#f1ca74";ctx.font="18px Arial";ctx.fillText("RAILWAY ESCAPE",20,35);
+ }else if(phase===11){
+  ctx.fillStyle="#29213b";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#5d426d";
+  for(let x=20;x<900;x+=120)ctx.fillRect(x,80,70,390);
+  ctx.fillStyle="#ffe2a2";ctx.font="18px Arial";ctx.fillText("FORGOTTEN LIBRARY",20,35);
+ }else{
+  let g=ctx.createLinearGradient(0,0,0,520);
+  g.addColorStop(0,"#182b55");g.addColorStop(1,"#6594b6");
+  ctx.fillStyle=g;ctx.fillRect(0,0,900,520);
+  for(let i=0;i<10;i++){
+   ctx.fillStyle="rgba(255,255,255,.13)";
+   ctx.beginPath();ctx.arc(i*110+30,90+(i%3)*55,35,0,7);ctx.fill();
+  }
+  ctx.fillStyle="#fff";ctx.font="18px Arial";ctx.fillText("SKYFALL JOURNEY",20,35);
+ }
+}
+function draw(){
+ ctx.clearRect(0,0,900,520);
+ drawBackground();
+ if(phase===9){
+  for(const p of platforms){
+   if(p.y===475||lantern){
+    ctx.fillStyle="#69788b";ctx.fillRect(p.x,p.y,p.w,p.h);
+   }
+  }
+  for(const o of objects){
+   if(o.type==="lamp"){
+    ctx.fillStyle="#ffdc77";ctx.beginPath();ctx.arc(o.x,o.y,12,0,7);ctx.fill();
+   }
+   if(o.type==="key"&&!o.found&&lantern){
+    ctx.fillStyle="#75e7ed";ctx.fillRect(o.x,o.y,20,20);
+   }
+  }
+ }else{
+  for(const p of platforms){
+   ctx.fillStyle=phase===12?"#a5c7dc":"#79899a";
+   ctx.fillRect(p.x,p.y,p.w,p.h);
+  }
+ }
+ for(const h of hazards){
+  ctx.fillStyle=phase===10?"#ec765a":"#db6d76";
+  ctx.fillRect(h.x,h.y,h.w,h.h);
+ }
+ for(const o of objects){
+  if(o.type==="star"&&!o.found){
+   ctx.fillStyle="#ffe27b";ctx.font="26px Arial";ctx.fillText("★",o.x,o.y+20);
+  }
+  if(o.type==="portal"){
+   ctx.strokeStyle="#a8f2ff";ctx.lineWidth=6;
+   ctx.beginPath();ctx.ellipse(o.x,o.y,22,38,0,0,7);ctx.stroke();
+  }
+ }
+ if(phase===11){
+  for(const b of books){
+   ctx.fillStyle=b.found?"#7ee2a5":"#e2ad68";
+   ctx.fillRect(b.x-14,b.y-24,28,34);
+   ctx.fillStyle="#fff";ctx.font="11px Arial";ctx.fillText(b.found?"OK":b.name,b.x-17,b.y-30);
+  }
+  ctx.fillStyle="#fff";ctx.font="17px Arial";
+  ctx.fillText("BOOK ORDER: SUN  →  MOON  →  STAR",250,65);
+ }
+ // Player
+ ctx.fillStyle="#f5c66f";
+ ctx.fillRect(player.x,player.y,player.w,player.h);
+ ctx.fillStyle="#28354b";
+ ctx.fillRect(player.x+6,player.y+9,5,5);
+ ctx.fillRect(player.x+18,player.y+9,5,5);
+ ctx.fillStyle="#d9e3ed";
+ ctx.fillRect(player.x+4,player.y+player.h-3,8,6);
+ ctx.fillRect(player.x+18,player.y+player.h-3,8,6);
+ if(phase===9&&lantern){
+  ctx.strokeStyle="rgba(255,225,120,.45)";
+  ctx.lineWidth=3;ctx.beginPath();
+  ctx.arc(player.x+14,player.y+15,85,0,7);ctx.stroke();
+ }
+ if(phase===10){
+  ctx.fillStyle="#b5c5d2";ctx.fillRect(player.x-8,player.y+25,45,12);
+ }
+}
+function loop(t){
+ if(t-lastTime>16){
+  lastTime=t;
+  if(!done)move();
+  draw();
+ }
+ requestAnimationFrame(loop);
+}
+document.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=true;
+ if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+ if(k==="l"&&!e.repeat)action();
+ if(k==="f"&&!e.repeat)action();
+ if(k==="r"&&!e.repeat)restart();
+});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+setup();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

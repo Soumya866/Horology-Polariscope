@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Level 4 - The Reversal Chamber</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101321;color:white;font-family:Arial;text-align:center}
+header{background:#202941;padding:14px}
+h1{margin:5px;color:#f0c66e}
+#hud{display:flex;justify-content:center;gap:25px;flex-wrap:wrap;padding:12px;font-weight:bold}
+canvas{display:block;margin:auto;max-width:96%;width:900px;background:#171e32;border:3px solid #8493b3}
+#message{padding:12px;min-height:35px;color:#ffe08c}
+button{padding:10px 17px;margin:5px;border:0;border-radius:7px;background:#f0c66e;color:#182036;font-weight:bold;cursor:pointer}
+#controls{padding:10px;color:#d8e1f2}
+#memoryButtons button{min-width:70px;font-size:22px}
+#sequenceDisplay{font-size:25px;color:#8ceaff;letter-spacing:10px;padding:8px;min-height:40px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>THE REVERSAL CHAMBER</h1>
+<p id="phaseName">Phase 13 - Laser Infiltration</p>
+</header>
+
+<div id="hud">
+<span id="phase">Phase: 13</span>
+<span id="score">Score: 0</span>
+<span id="lives">Lives: 3</span>
+</div>
+
+<canvas id="game" width="900" height="520"></canvas>
+<div id="message">Avoid the laser beams and reach the exit.</div>
+<div id="sequenceDisplay"></div>
+
+<div id="memoryButtons" style="display:none">
+<button onclick="chooseSymbol(0)">◆</button>
+<button onclick="chooseSymbol(1)">●</button>
+<button onclick="chooseSymbol(2)">▲</button>
+<button onclick="chooseSymbol(3)">★</button>
+</div>
+
+<div id="controls">
+Move: A / D or Arrow Keys<br>
+Jump: Space / W / Up Arrow<br>
+Interact: F | Restart: R<br>
+<button onclick="restartPhase()">RESTART PHASE</button>
+<button onclick="goHome()">DASHBOARD</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
+
+let phase=13,score=0,lives=3,done=false;
+let player,keys={},frame=0;
+let platforms=[],lasers=[],walls=[],switches=[];
+let sequence=[],inputSequence=[],memoryActive=false;
+let mazeSwitch=false;
+let doorPosition=0,doorDirection=1;
+let lastTime=0,invulnerable=0;
+
+function resetPlayer(x=55,y=420){
+ player={x,y,w:28,h:38,vx:0,vy:0,on:false};
+}
+function updateHUD(){
+ $("phase").textContent="Phase: "+phase;
+ $("score").textContent="Score: "+score;
+ $("lives").textContent="Lives: "+lives;
+}
+function say(t){$("message").textContent=t;}
+
+function setup(){
+ done=false;frame=0;mazeSwitch=false;
+ doorPosition=0;doorDirection=1;
+ lasers=[];walls=[];switches=[];platforms=[];
+ sequence=[];inputSequence=[];memoryActive=false;
+ $("memoryButtons").style.display="none";
+ $("sequenceDisplay").textContent="";
+ resetPlayer();invulnerable=0;
+
+ if(phase===13){
+  $("phaseName").textContent="Phase 13 - Laser Infiltration";
+  say("Pass through the moving green gaps and reach the exit.");
+  platforms=[{x:0,y:475,w:900,h:45}];
+  lasers=[
+   {x:220,gapY:190,gapH:120,speed:1.5,dir:1},
+   {x:430,gapY:310,gapH:120,speed:1.8,dir:-1},
+   {x:640,gapY:200,gapH:120,speed:1.3,dir:1}
+  ];
+ }
+
+ else if(phase===14){
+  $("phaseName").textContent="Phase 14 - The Mirror Maze";
+  say("Jump over the tiny purple blocks. Reach the blue switch and press F.");
+  resetPlayer(40,420);
+  walls=[
+   {x:170,y:440,w:45,h:35},
+   {x:320,y:440,w:45,h:35},
+   {x:470,y:440,w:45,h:35},
+   {x:620,y:440,w:45,h:35}
+  ];
+  switches=[{x:730,y:430,w:30,h:30}];
+  platforms=[{x:0,y:475,w:900,h:45}];
+ }
+
+ else if(phase===15){
+  $("phaseName").textContent="Phase 15 - Memory Protocol";
+  say("Watch the sequence displayed below. Then repeat it using the buttons.");
+
+  // Place character visibly on the floor.
+  resetPlayer(70,420);
+  platforms=[{x:0,y:475,w:900,h:45}];
+
+  sequence=[2,0,3,1];
+  memoryActive=false;
+
+  // Display the sequence clearly.
+  $("sequenceDisplay").textContent="▲  ◆  ★  ●";
+  say("MEMORIZE THIS ORDER: ▲ ◆ ★ ●");
+
+  // Show the buttons after the memorization period.
+  setTimeout(()=>{
+   if(phase===15&&!done){
+    memoryActive=true;
+    $("memoryButtons").style.display="block";
+    $("sequenceDisplay").textContent="Your turn: repeat the four symbols!";
+    say("Select ▲, then ◆, then ★, then ●.");
+   }
+  },5000);
+ }
+
+ else if(phase===16){
+  $("phaseName").textContent="Phase 16 - Chamber Breakout";
+  say("Wait for the moving door to open a passage, then escape.");
+  resetPlayer(50,420);
+  platforms=[{x:0,y:475,w:900,h:45}];
+ }
+ updateHUD();
+}
+
+function restartPhase(){setup();}
+function goHome(){location.href="./index.html";}
+
+function complete(){
+ if(done)return;
+ done=true;score+=100;updateHUD();
+ if(phase<16){
+  say("Phase completed! Preparing the next challenge...");
+  setTimeout(()=>{phase++;setup();},1700);
+ }else{
+  say("LEVEL 4 COMPLETED! Returning to dashboard...");
+  setTimeout(()=>{location.href="./index.html";},2200);
+ }
+}
+
+function loseLife(){
+ if(done||invulnerable>0)return;
+ lives--;updateHUD();
+ if(lives<=0){
+  done=true;
+  say("No lives remaining. Press RESTART PHASE to try again.");
+ }else{
+  invulnerable=70;
+  resetPlayer(45,420);
+  say("You hit an obstacle! Try again.");
+ }
+}
+
+function rect(a,b){
+ return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+
+function action(){
+ if(phase===14){
+  const s=switches[0];
+  const distance=Math.hypot(
+   (player.x+player.w/2)-(s.x+s.w/2),
+   (player.y+player.h/2)-(s.y+s.h/2)
+  );
+  if(distance<75){
+   mazeSwitch=true;
+   say("Switch activated! The exit is now open.");
+  }else{
+   say("Move closer to the blue switch and press F.");
+  }
+ }
+}
+
+function chooseSymbol(n){
+ if(phase!==15||done||!memoryActive)return;
+
+ const index=inputSequence.length;
+
+ if(n!==sequence[index]){
+  inputSequence=[];
+  say("Wrong order! Try again: ▲ ◆ ★ ●");
+  $("sequenceDisplay").textContent="Try again: ▲  ◆  ★  ●";
+  return;
+ }
+
+ inputSequence.push(n);
+ say("Correct! "+inputSequence.length+" out of 4.");
+
+ if(inputSequence.length===4){
+  memoryActive=false;
+  $("memoryButtons").style.display="none";
+  $("sequenceDisplay").textContent="MEMORY SOLVED!";
+  say("Excellent! Memory protocol completed.");
+  complete();
+ }
+}
+
+function move(){
+ if(done)return;
+ frame++;
+ if(invulnerable>0)invulnerable--;
+
+ const left=keys["a"]||keys["arrowleft"];
+ const right=keys["d"]||keys["arrowright"];
+ player.vx=left?-4:right?4:0;
+ player.x+=player.vx;
+
+ if((keys[" "]||keys["w"]||keys["arrowup"])&&player.on){
+  player.vy=-12;player.on=false;
+ }
+
+ player.vy+=0.55;
+ player.y+=player.vy;
+ player.on=false;
+
+ for(const p of platforms){
+  if(player.vy>=0&&player.x+player.w>p.x&&player.x<p.x+p.w&&
+     player.y+player.h>=p.y&&player.y+player.h-player.vy<=p.y){
+   player.y=p.y-player.h;
+   player.vy=0;player.on=true;
+  }
+ }
+
+ player.x=Math.max(0,Math.min(872,player.x));
+ if(player.y>540)loseLife();
+
+ if(phase===13){
+  for(const l of lasers){
+   l.gapY+=l.speed*l.dir;
+   if(l.gapY<155||l.gapY>410)l.dir*=-1;
+   const topBeam={x:l.x,y:90,w:12,h:l.gapY-l.gapH/2-90};
+   const bottomBeam={x:l.x,y:l.gapY+l.gapH/2,w:12,h:475-(l.gapY+l.gapH/2)};
+   if(rect(player,topBeam)||rect(player,bottomBeam))loseLife();
+  }
+  if(player.x>845)complete();
+ }
+
+ if(phase===14){
+  for(const w of walls){
+   if(rect(player,w)){
+    if(player.vx>0)player.x=w.x-player.w;
+    else if(player.vx<0)player.x=w.x+w.w;
+   }
+  }
+  if(mazeSwitch&&player.x>845)complete();
+ }
+
+ if(phase===16){
+  doorPosition+=doorDirection*2.5;
+  if(doorPosition>150||doorPosition<0)doorDirection*=-1;
+  const doorTop=260+doorPosition;
+  if(player.x+player.w>420&&player.x<445){
+   if(player.y+player.h>doorTop){
+    if(player.x<420)player.x=420-player.w;
+    else player.x=445;
+   }
+  }
+  if(player.x>850)complete();
+ }
+}
+
+function drawBackground(){
+ if(phase===13){
+  ctx.fillStyle="#151c2e";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#293c59";ctx.fillRect(0,50,900,30);
+  ctx.fillStyle="#ffdc83";ctx.font="18px Arial";
+  ctx.fillText("SECURITY LASER FACILITY",25,35);
+ }else if(phase===14){
+  ctx.fillStyle="#22203b";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#b0a0d9";ctx.font="18px Arial";
+  ctx.fillText("MIRROR MAZE",25,35);
+ }else if(phase===15){
+  ctx.fillStyle="#152c42";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#b7efff";ctx.font="18px Arial";
+  ctx.fillText("MEMORY PROTOCOL",25,35);
+ }else{
+  ctx.fillStyle="#292039";ctx.fillRect(0,0,900,520);
+  ctx.fillStyle="#f1c878";ctx.font="18px Arial";
+  ctx.fillText("FINAL CHAMBER",25,35);
+ }
+}
+
+function draw(){
+ ctx.clearRect(0,0,900,520);
+ drawBackground();
+
+ if(phase===13){
+  ctx.fillStyle="#5b6c83";ctx.fillRect(0,475,900,45);
+  for(const l of lasers){
+   const topHeight=l.gapY-l.gapH/2-90;
+   const bottomY=l.gapY+l.gapH/2;
+   const bottomHeight=475-bottomY;
+   ctx.shadowBlur=15;ctx.shadowColor="#ff375d";
+   ctx.fillStyle="#fa526d";
+   ctx.fillRect(l.x,90,12,topHeight);
+   ctx.fillRect(l.x,bottomY,12,bottomHeight);
+   ctx.shadowBlur=0;
+   ctx.strokeStyle="#65e6a5";ctx.lineWidth=2;
+   ctx.strokeRect(l.x-5,l.gapY-l.gapH/2,22,l.gapH);
+  }
+  ctx.fillStyle="#59e69c";ctx.fillRect(850,410,35,65);
+  ctx.fillStyle="white";ctx.font="13px Arial";
+  ctx.fillText("EXIT",847,400);
+ }
+
+ if(phase===14){
+  ctx.fillStyle="#4d4968";ctx.fillRect(0,475,900,45);
+  for(const w of walls){
+   ctx.fillStyle="#9a8ebc";ctx.fillRect(w.x,w.y,w.w,w.h);
+  }
+  ctx.fillStyle=mazeSwitch?"#65e6a5":"#4ae6f0";
+  ctx.fillRect(730,430,30,30);
+  ctx.fillStyle="white";ctx.font="13px Arial";
+  ctx.fillText("SWITCH",715,420);
+  ctx.fillStyle=mazeSwitch?"#63e7a0":"#777777";
+  ctx.fillRect(850,410,35,65);
+  ctx.fillText("EXIT",850,400);
+  if(!mazeSwitch){
+   ctx.fillStyle="#ffdc83";ctx.fillText("LOCKED",840,390);
+  }
+ }
+
+ if(phase===15){
+  ctx.fillStyle="#45576b";ctx.fillRect(0,475,900,45);
+
+  // Memory chamber decorations.
+  ctx.fillStyle="#31536d";
+  ctx.fillRect(140,150,620,175);
+  ctx.strokeStyle="#72d8ed";
+  ctx.lineWidth=3;
+  ctx.strokeRect(140,150,620,175);
+
+  ctx.fillStyle="#ffe29a";
+  ctx.font="27px Arial";
+  ctx.fillText("MEMORY SEQUENCE",345,185);
+
+  const symbols=["◆","●","▲","★"];
+  for(let i=0;i<4;i++){
+   ctx.fillStyle="#ffe29a";
+   ctx.font="60px Arial";
+   ctx.fillText(symbols[i],220+i*145,270);
+  }
+
+  ctx.fillStyle="#d8f1ff";
+  ctx.font="17px Arial";
+  ctx.fillText("Remember the order shown above!",285,305);
+ }
+
+ if(phase===16){
+  ctx.fillStyle="#57496d";ctx.fillRect(0,475,900,45);
+  ctx.fillStyle="#aa91ca";
+  ctx.fillRect(420,260+doorPosition,25,215-doorPosition);
+  ctx.fillStyle="#5de5a3";ctx.fillRect(850,410,35,65);
+  ctx.fillStyle="white";ctx.font="13px Arial";
+  ctx.fillText("EXIT",850,400);
+ }
+
+ // CHARACTER - visible in every phase.
+ ctx.fillStyle="#f3c76f";
+ ctx.fillRect(player.x,player.y,player.w,player.h);
+ ctx.fillStyle="#263047";
+ ctx.fillRect(player.x+6,player.y+9,5,5);
+ ctx.fillRect(player.x+18,player.y+9,5,5);
+ ctx.fillStyle="#dce8f2";
+ ctx.fillRect(player.x+4,player.y+player.h-3,8,6);
+ ctx.fillRect(player.x+18,player.y+player.h-3,8,6);
+}
+
+function loop(t){
+ if(t-lastTime>16){
+  lastTime=t;
+  if(!done)move();
+  draw();
+ }
+ requestAnimationFrame(loop);
+}
+
+document.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=true;
+ if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+ if(k==="f"&&!e.repeat)action();
+ if(k==="r"&&!e.repeat)restartPhase();
+});
+document.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
+
+setup();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,984 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horology Polariscope - Level 5</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #10101f;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 14px;
+}
+
+h1 {
+    color: #f7cf75;
+    margin: 10px;
+}
+
+h3 {
+    color: #c5b8ff;
+}
+
+#hud {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 22px;
+    margin: 15px;
+    font-size: 15px;
+}
+
+#game {
+    width: min(900px, 100%);
+    height: auto;
+    display: block;
+    margin: auto;
+    border: 3px solid #a78bfa;
+    border-radius: 10px;
+    background: #171b35;
+}
+
+#message {
+    min-height: 28px;
+    margin: 12px;
+    color: #ffe18b;
+    font-weight: bold;
+}
+
+.controls {
+    color: #cbd0e8;
+    line-height: 1.7;
+    margin: 10px;
+}
+
+button {
+    background: #e9bd65;
+    color: #171426;
+    border: none;
+    padding: 11px 20px;
+    border-radius: 8px;
+    margin: 5px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #ffe5a1;
+}
+
+#overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5,5,20,.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+}
+
+#panel {
+    background: #222344;
+    border: 2px solid #e9bd65;
+    border-radius: 15px;
+    padding: 30px;
+    max-width: 440px;
+    width: 100%;
+}
+
+#panel h2 {
+    color: #ffdc84;
+    margin-bottom: 15px;
+}
+
+#panel p {
+    line-height: 1.6;
+}
+</style>
+</head>
+
+<body>
+
+<h1>HOROLOGY POLARISCOPE</h1>
+<h3>LEVEL 5 – THE GRAND HOROLOGICAL CITADEL</h3>
+
+<div id="hud">
+    <span id="phase">Phase 17</span>
+    <span id="objective">Collect the gear cores</span>
+    <span id="score">Score: 0</span>
+    <span id="lives">Lives: 3</span>
+</div>
+
+<canvas id="game" width="900" height="520"></canvas>
+
+<div id="message">Enter the Grand Horological Citadel!</div>
+
+<div class="controls">
+    <p>Move: A / D or Arrow Keys</p>
+    <p>Jump: Space / W / Up Arrow</p>
+    <p>Interact: F</p>
+    <p>Restart Phase: R</p>
+</div>
+
+<button onclick="restartPhase()">RESTART PHASE</button>
+<button onclick="goDashboard()">DASHBOARD</button>
+
+<div id="overlay">
+    <div id="panel">
+        <h2 id="overlayTitle">Phase Complete!</h2>
+        <p id="overlayText"></p>
+        <button id="overlayButton" onclick="overlayAction()">CONTINUE</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const W = 900;
+const H = 520;
+
+const phaseEl = document.getElementById("phase");
+const objectiveEl = document.getElementById("objective");
+const scoreEl = document.getElementById("score");
+const livesEl = document.getElementById("lives");
+const messageEl = document.getElementById("message");
+
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayText = document.getElementById("overlayText");
+const overlayButton = document.getElementById("overlayButton");
+
+let phase = 17;
+let score = 0;
+let lives = 3;
+let frame = 0;
+let running = true;
+let completed = false;
+let keys = {};
+
+let player;
+let platforms = [];
+let items = [];
+let hazards = [];
+let gears = [];
+let receivers = [];
+let switches = [];
+
+let collected = 0;
+let activated = 0;
+let checkpointX = 35;
+let messageTimer = 0;
+
+const names = {
+    17: "THE GEARWORKS ABYSS",
+    18: "PENDULUM PERIL",
+    19: "THE POLARISCOPE PRISM",
+    20: "THE ETERNAL HOROLOGIUM"
+};
+
+const objectives = {
+    17: "Collect 4 gear cores and reach the exit",
+    18: "Avoid swinging pendulums and climb to the exit",
+    19: "Collect 3 prism crystals and activate their receivers",
+    20: "Activate 3 master mechanisms and reach the portal"
+};
+
+function makePlayer(x=35, y=400) {
+    return {
+        x:x,
+        y:y,
+        w:27,
+        h:42,
+        vx:0,
+        vy:0,
+        onGround:false,
+        invincible:0
+    };
+}
+
+function resetWorld() {
+    player = makePlayer();
+    platforms = [];
+    items = [];
+    hazards = [];
+    gears = [];
+    receivers = [];
+    switches = [];
+
+    collected = 0;
+    activated = 0;
+    checkpointX = 35;
+    frame = 0;
+    running = true;
+    completed = false;
+
+    overlay.style.display = "none";
+
+    if (phase === 17) setup17();
+    if (phase === 18) setup18();
+    if (phase === 19) setup19();
+    if (phase === 20) setup20();
+
+    updateHUD();
+}
+
+function setup17() {
+    platforms = [
+        {x:0,y:470,w:900,h:50},
+        {x:130,y:390,w:125,h:18,move:1.2,min:120,max:220},
+        {x:320,y:320,w:125,h:18,move:-1.4,min:290,max:390},
+        {x:520,y:390,w:125,h:18,move:1.3,min:500,max:620},
+        {x:710,y:300,w:130,h:18,move:-1.2,min:680,max:770}
+    ];
+
+    items = [
+        {x:175,y:350,taken:false},
+        {x:365,y:280,taken:false},
+        {x:565,y:350,taken:false},
+        {x:755,y:260,taken:false}
+    ];
+
+    gears = [
+        {x:190,y:445,r:42},
+        {x:440,y:445,r:55},
+        {x:700,y:445,r:42}
+    ];
+
+    messageEl.textContent =
+        "Jump on the moving gear platforms and collect all four gear cores!";
+}
+
+function setup18() {
+    platforms = [
+        {x:0,y:470,w:170,h:50},
+        {x:180,y:400,w:125,h:18},
+        {x:350,y:330,w:125,h:18},
+        {x:520,y:260,w:125,h:18},
+        {x:690,y:190,w:125,h:18},
+        {x:800,y:120,w:100,h:18}
+    ];
+
+    hazards = [
+        {x:260,y:260,r:48,centerX:260,centerY:260,length:95,speed:0.035,angle:0},
+        {x:430,y:190,r:45,centerX:430,centerY:190,length:90,speed:0.04,angle:2},
+        {x:600,y:120,r:43,centerX:600,centerY:120,length:85,speed:0.045,angle:1}
+    ];
+
+    messageEl.textContent =
+        "Climb the clock tower. Avoid the swinging pendulums!";
+}
+
+function setup19() {
+    platforms = [
+        {x:0,y:470,w:900,h:50},
+        {x:150,y:390,w:130,h:18},
+        {x:365,y:330,w:130,h:18},
+        {x:580,y:390,w:130,h:18},
+        {x:755,y:300,w:130,h:18}
+    ];
+
+    items = [
+        {x:210,y:350,taken:false},
+        {x:425,y:290,taken:false},
+        {x:640,y:350,taken:false}
+    ];
+
+    receivers = [
+        {x:290,y:430,active:false},
+        {x:500,y:430,active:false},
+        {x:715,y:430,active:false}
+    ];
+
+    hazards = [
+        {x:330,y:435,w:35,h:35,type:"light",speed:2,dir:1,min:300,max:450},
+        {x:690,y:435,w:35,h:35,type:"light",speed:2.3,dir:-1,min:600,max:760}
+    ];
+
+    messageEl.textContent =
+        "Collect three prism crystals. Stand near each receiver and press F!";
+}
+
+function setup20() {
+    platforms = [
+        {x:0,y:470,w:140,h:50},
+        {x:175,y:405,w:120,h:18},
+        {x:340,y:340,w:120,h:18},
+        {x:505,y:275,w:120,h:18},
+        {x:670,y:340,w:120,h:18},
+        {x:810,y:410,w:90,h:18}
+    ];
+
+    switches = [
+        {x:210,y:360,w:30,h:45,active:false},
+        {x:540,y:230,w:30,h:45,active:false},
+        {x:700,y:295,w:30,h:45,active:false}
+    ];
+
+    hazards = [
+        {x:300,y:420,w:35,h:35,type:"spark",speed:2,dir:1,min:270,max:335},
+        {x:465,y:355,w:35,h:35,type:"spark",speed:2.2,dir:-1,min:420,max:490},
+        {x:750,y:355,w:35,h:35,type:"spark",speed:2,dir:1,min:720,max:780}
+    ];
+
+    gears = [
+        {x:110,y:440,r:30},
+        {x:430,y:310,r:35},
+        {x:750,y:310,r:30}
+    ];
+
+    messageEl.textContent =
+        "Activate all three master mechanisms. Then reach the final portal!";
+}
+
+function updateHUD() {
+    phaseEl.textContent = "Phase " + phase + " – " + names[phase];
+    objectiveEl.textContent = objectives[phase];
+    scoreEl.textContent = "Score: " + score;
+    livesEl.textContent = "Lives: " + lives;
+}
+
+function overlap(a,b) {
+    return a.x < b.x+b.w &&
+           a.x+a.w > b.x &&
+           a.y < b.y+b.h &&
+           a.y+a.h > b.y;
+}
+
+function showMessage(text) {
+    messageEl.textContent = text;
+    messageTimer = 120;
+}
+
+function loseLife() {
+    if (player.invincible > 0 || !running) return;
+
+    lives--;
+    updateHUD();
+
+    if (lives <= 0) {
+        running = false;
+        showOverlay(
+            "CLOCKWORK FAILURE",
+            "You have run out of lives. Restart this phase to try again.",
+            "RETRY"
+        );
+        return;
+    }
+
+    player.x = checkpointX;
+    player.y = 380;
+    player.vx = 0;
+    player.vy = 0;
+    player.invincible = 100;
+
+    showMessage("Careful! Avoid the moving mechanisms.");
+}
+
+function showOverlay(title,text,buttonText) {
+    overlayTitle.textContent = title;
+    overlayText.textContent = text;
+    overlayButton.textContent = buttonText;
+    overlay.style.display = "flex";
+}
+
+function completePhase() {
+    if (completed) return;
+
+    completed = true;
+    running = false;
+
+    if (phase < 20) {
+        showOverlay(
+            "PHASE " + phase + " COMPLETED!",
+            "You conquered " + names[phase] + "! Prepare for the next clockwork challenge.",
+            "NEXT PHASE"
+        );
+    } else {
+        showOverlay(
+            "HOROLOGY MASTER!",
+            "You have restored the Grand Horological Citadel and completed all 20 phases!",
+            "RETURN TO DASHBOARD"
+        );
+    }
+}
+
+function overlayAction() {
+    if (phase === 20 && completed) {
+        goDashboard();
+        return;
+    }
+
+    if (lives <= 0) {
+        restartPhase();
+        return;
+    }
+
+    phase++;
+    lives = 3;
+    resetWorld();
+}
+
+function restartPhase() {
+    lives = 3;
+    resetWorld();
+    showMessage("Phase restarted!");
+}
+
+function goDashboard() {
+    window.location.href = "./index.html";
+}
+
+function update() {
+    if (!running) return;
+
+    frame++;
+
+    if (messageTimer > 0) messageTimer--;
+    if (player.invincible > 0) player.invincible--;
+
+    const left = keys["ArrowLeft"] || keys["a"] || keys["A"];
+    const right = keys["ArrowRight"] || keys["d"] || keys["D"];
+    const jump = keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"];
+
+    player.vx = 0;
+
+    if (left) player.vx = -4;
+    if (right) player.vx = 4;
+
+    player.vy += 0.55;
+    if (player.vy > 12) player.vy = 12;
+
+    if (jump && player.onGround) {
+        player.vy = -12;
+        player.onGround = false;
+    }
+
+    player.x += player.vx;
+    player.y += player.vy;
+
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.w > W) player.x = W-player.w;
+
+    player.onGround = false;
+
+    // Moving platforms in Phase 17.
+    if (phase === 17) {
+        for (let p of platforms) {
+            if (p.move) {
+                p.x += p.move;
+                if (p.x < p.min || p.x > p.max) p.move *= -1;
+            }
+        }
+    }
+
+    // Platform landing.
+    for (let p of platforms) {
+        if (overlap(player,p) &&
+            player.vy >= 0 &&
+            player.y + player.h - player.vy <= p.y + 8) {
+
+            player.y = p.y-player.h;
+            player.vy = 0;
+            player.onGround = true;
+        }
+    }
+
+    // Pendulum motion in Phase 18.
+    if (phase === 18) {
+        for (let h of hazards) {
+            h.angle += h.speed;
+            h.x = h.centerX + Math.sin(h.angle)*h.length;
+            h.y = h.centerY + Math.cos(h.angle)*35;
+        }
+    }
+
+    // Moving light hazards.
+    if (phase === 19 || phase === 20) {
+        for (let h of hazards) {
+            h.x += h.speed*h.dir;
+            if (h.x < h.min || h.x > h.max) h.dir *= -1;
+        }
+    }
+
+    // Hazard collision.
+    for (let h of hazards) {
+        let hb;
+
+        if (h.r) {
+            hb = {x:h.x-h.r*.55,y:h.y-h.r*.55,w:h.r*1.1,h:h.r*1.1};
+        } else {
+            hb = h;
+        }
+
+        if (overlap(player,hb)) loseLife();
+    }
+
+    // Collect phase items.
+    for (let item of items) {
+        if (!item.taken) {
+            let box = {x:item.x-13,y:item.y-13,w:26,h:26};
+
+            if (overlap(player,box)) {
+                item.taken = true;
+                collected++;
+                score += 100;
+                updateHUD();
+
+                if (phase === 17) showMessage("Gear core collected!");
+                if (phase === 19) showMessage("Prism crystal collected!");
+            }
+        }
+    }
+
+    // Phase 17 exit.
+    if (phase === 17 && player.x > 850) {
+        if (collected >= 4) completePhase();
+        else showMessage("You need all four gear cores!");
+    }
+
+    // Phase 18 upper tower exit.
+    if (phase === 18 && player.x > 840 && player.y < 115) {
+        completePhase();
+    }
+
+    // Phase 19 receiver interaction.
+    if (phase === 19 && keys["f"] && keys["f"] !== "used") {
+        let nearby = -1;
+
+        receivers.forEach((r,i) => {
+            let distance = Math.hypot(
+                player.x+player.w/2-r.x,
+                player.y+player.h/2-(r.y+15)
+            );
+
+            if (distance < 85) nearby = i;
+        });
+
+        if (nearby >= 0 && !receivers[nearby].active) {
+            if (collected > activated) {
+                receivers[nearby].active = true;
+                activated++;
+                score += 150;
+                showMessage("Prism receiver activated!");
+                updateHUD();
+            } else {
+                showMessage("Collect another prism crystal first!");
+            }
+        }
+
+        keys["f"] = "used";
+    }
+
+    if (phase === 19 && player.x > 850) {
+        if (activated === 3) completePhase();
+        else showMessage("Activate all three prism receivers!");
+    }
+
+    // Phase 20 master mechanism interaction.
+    if (phase === 20 && keys["f"] && keys["f"] !== "used") {
+        let nearby = -1;
+
+        switches.forEach((s,i) => {
+            let distance = Math.hypot(
+                player.x+player.w/2-(s.x+15),
+                player.y+player.h/2-(s.y+20)
+            );
+
+            if (distance < 85) nearby = i;
+        });
+
+        if (nearby >= 0 && !switches[nearby].active) {
+            switches[nearby].active = true;
+            activated++;
+            score += 200;
+            showMessage("Master mechanism activated!");
+            updateHUD();
+        }
+
+        keys["f"] = "used";
+    }
+
+    if (phase === 20 && player.x > 845 && activated === 3) {
+        completePhase();
+    }
+
+    // Falling off the map.
+    if (player.y > H+50) loseLife();
+}
+
+function drawBackground() {
+    if (phase === 17) {
+        ctx.fillStyle = "#19152c";
+        ctx.fillRect(0,0,W,H);
+
+        ctx.fillStyle = "#302447";
+        for (let x=30;x<900;x+=110) {
+            ctx.fillRect(x,70,35,350);
+        }
+
+        ctx.fillStyle = "#b77b48";
+        ctx.fillRect(0,455,W,65);
+
+        ctx.fillStyle = "#f3c878";
+        ctx.font = "24px Arial";
+        ctx.fillText("THE GEARWORKS ABYSS",300,48);
+    }
+
+    if (phase === 18) {
+        ctx.fillStyle = "#181a32";
+        ctx.fillRect(0,0,W,H);
+
+        ctx.fillStyle = "#383858";
+        for (let x=70;x<900;x+=170) {
+            ctx.fillRect(x,60,30,400);
+        }
+
+        ctx.fillStyle = "#e1b45e";
+        ctx.font = "24px Arial";
+        ctx.fillText("PENDULUM TOWER",335,45);
+    }
+
+    if (phase === 19) {
+        ctx.fillStyle = "#171b40";
+        ctx.fillRect(0,0,W,H);
+
+        for (let i=0;i<35;i++) {
+            ctx.fillStyle = "rgba(116,210,255,.25)";
+            ctx.beginPath();
+            ctx.arc((i*83)%900,(i*57+frame*.3)%520,3,0,Math.PI*2);
+            ctx.fill();
+        }
+
+        ctx.fillStyle = "#423e77";
+        ctx.font = "24px Arial";
+        ctx.fillText("THE POLARISCOPE PRISM",315,45);
+    }
+
+    if (phase === 20) {
+        ctx.fillStyle = "#10142e";
+        ctx.fillRect(0,0,W,H);
+
+        for (let i=0;i<65;i++) {
+            ctx.fillStyle = "#ffe9a6";
+            ctx.fillRect((i*137)%900,(i*79)%450,3,3);
+        }
+
+        ctx.fillStyle = "#e7c16d";
+        ctx.font = "24px Arial";
+        ctx.fillText("THE ETERNAL HOROLOGIUM",290,45);
+    }
+}
+
+function drawPlatforms() {
+    for (let p of platforms) {
+        let color = "#a87851";
+        let top = "#e4b875";
+
+        if (phase === 18) {
+            color = "#655c7d";
+            top = "#d6b56d";
+        }
+
+        if (phase === 19) {
+            color = "#4d6f9f";
+            top = "#a8eaff";
+        }
+
+        if (phase === 20) {
+            color = "#5e4c94";
+            top = "#c9a8ff";
+        }
+
+        ctx.fillStyle = color;
+        ctx.fillRect(p.x,p.y,p.w,p.h);
+
+        ctx.fillStyle = top;
+        ctx.fillRect(p.x,p.y,p.w,5);
+    }
+}
+
+function drawGear(x,y,r,angle=0) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = "#bd914b";
+    ctx.strokeStyle = "#ffe09a";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+
+    for (let i=0;i<24;i++) {
+        let a = i*Math.PI/12;
+        let radius = i%2===0 ? r : r*.83;
+        let px = Math.cos(a)*radius;
+        let py = Math.sin(a)*radius;
+
+        if (i===0) ctx.moveTo(px,py);
+        else ctx.lineTo(px,py);
+    }
+
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#32294a";
+    ctx.beginPath();
+    ctx.arc(0,0,r*.38,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawGears() {
+    for (let g of gears) {
+        drawGear(g.x,g.y,g.r,frame*.012);
+    }
+}
+
+function drawItems() {
+    for (let item of items) {
+        if (item.taken) continue;
+
+        if (phase === 17) {
+            drawGear(item.x,item.y,13,frame*.03);
+        }
+
+        if (phase === 19) {
+            ctx.save();
+            ctx.translate(item.x,item.y);
+            ctx.rotate(Math.PI/4);
+
+            ctx.fillStyle = "#78f5ff";
+            ctx.shadowColor = "#64f5ff";
+            ctx.shadowBlur = 15;
+            ctx.fillRect(-11,-11,22,22);
+
+            ctx.restore();
+            ctx.shadowBlur = 0;
+        }
+    }
+}
+
+function drawHazards() {
+    for (let h of hazards) {
+        if (phase === 18) {
+            ctx.strokeStyle = "#d9c17c";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(h.centerX,h.centerY-100);
+            ctx.lineTo(h.x,h.y);
+            ctx.stroke();
+
+            drawGear(h.x,h.y,h.r,frame*.04);
+        }
+
+        if (phase === 19) {
+            ctx.fillStyle = "#ff6c9e";
+            ctx.shadowColor = "#ff6c9e";
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(h.x+17,h.y+17,17,0,Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        if (phase === 20) {
+            ctx.fillStyle = "#ff6c9e";
+            ctx.shadowColor = "#ff6c9e";
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(h.x+17,h.y+17,17,0,Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+    }
+}
+
+function drawReceivers() {
+    for (let r of receivers) {
+        ctx.fillStyle = r.active ? "#61ffc5" : "#6c74b5";
+        ctx.fillRect(r.x,r.y,35,40);
+
+        ctx.strokeStyle = "#d8faff";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(r.x,r.y,35,40);
+
+        ctx.fillStyle = r.active ? "#ffffff" : "#80eaff";
+        ctx.beginPath();
+        ctx.arc(r.x+17,r.y+18,9,0,Math.PI*2);
+        ctx.fill();
+    }
+}
+
+function drawSwitches() {
+    for (let s of switches) {
+        ctx.fillStyle = s.active ? "#6affbd" : "#e8b95e";
+        ctx.fillRect(s.x,s.y,s.w,s.h);
+
+        ctx.fillStyle = "#252341";
+        ctx.fillRect(s.x+8,s.y+10,14,18);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "11px Arial";
+        ctx.fillText(s.active ? "ON" : "OFF",s.x-3,s.y-7);
+    }
+}
+
+function drawExit() {
+    if (phase === 17) {
+        ctx.fillStyle = collected===4 ? "#6dffba" : "#9d754c";
+        ctx.fillRect(850,400,35,70);
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
+        ctx.fillText("EXIT",850,392);
+    }
+
+    if (phase === 18) {
+        ctx.fillStyle = "#f3d77e";
+        ctx.fillRect(830,65,40,55);
+        ctx.fillStyle = "#30234a";
+        ctx.fillRect(838,74,24,46);
+    }
+
+    if (phase === 19) {
+        ctx.fillStyle = activated===3 ? "#65ffc4" : "#7866a2";
+        ctx.fillRect(850,395,35,75);
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
+        ctx.fillText("GATE",850,387);
+    }
+
+    if (phase === 20) {
+        ctx.save();
+        ctx.shadowColor = "#a6f5ff";
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = activated===3 ? "#8cfaff" : "#655b91";
+        ctx.beginPath();
+        ctx.ellipse(855,390,22,40,0,0,Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = "#25234e";
+        ctx.beginPath();
+        ctx.ellipse(855,390,12,29,0,0,Math.PI*2);
+        ctx.fill();
+    }
+}
+
+function drawPlayer() {
+    if (player.invincible>0 && Math.floor(frame/6)%2===0) return;
+
+    // Body
+    ctx.fillStyle = "#f3c75e";
+    ctx.fillRect(player.x,player.y+12,player.w,player.h-12);
+
+    // Head
+    ctx.fillStyle = "#f6d9b5";
+    ctx.fillRect(player.x+3,player.y,21,17);
+
+    // Eyes
+    ctx.fillStyle = "#20213a";
+    ctx.fillRect(player.x+7,player.y+6,4,4);
+    ctx.fillRect(player.x+17,player.y+6,4,4);
+
+    // Clockwork backpack
+    ctx.fillStyle = "#6e86b7";
+    ctx.fillRect(player.x-5,player.y+18,7,17);
+
+    // Feet
+    ctx.fillStyle = "#41405e";
+    ctx.fillRect(player.x+2,player.y+38,10,5);
+    ctx.fillRect(player.x+17,player.y+38,10,5);
+}
+
+function drawProgress() {
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    ctx.fillRect(15,15,205,34);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "15px Arial";
+
+    if (phase===17) {
+        ctx.fillText("Gear cores: "+collected+"/4",25,37);
+    }
+
+    if (phase===18) {
+        ctx.fillText("Reach the upper exit!",25,37);
+    }
+
+    if (phase===19) {
+        ctx.fillText("Crystals: "+collected+"/3 | Receivers: "+activated+"/3",25,37);
+    }
+
+    if (phase===20) {
+        ctx.fillText("Mechanisms: "+activated+"/3",25,37);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0,0,W,H);
+
+    drawBackground();
+    drawGears();
+    drawPlatforms();
+    drawItems();
+    drawHazards();
+    drawReceivers();
+    drawSwitches();
+    drawExit();
+    drawPlayer();
+    drawProgress();
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+document.addEventListener("keydown", function(e) {
+    if ([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+    }
+
+    if (e.key.toLowerCase()==="r") {
+        restartPhase();
+        return;
+    }
+
+    if (e.key.toLowerCase()==="f") {
+        if (!keys["f"]) keys["f"] = true;
+        return;
+    }
+
+    keys[e.key] = true;
+});
+
+document.addEventListener("keyup", function(e) {
+    if (e.key.toLowerCase()==="f") {
+        keys["f"] = false;
+        return;
+    }
+
+    keys[e.key] = false;
+});
+
+resetWorld();
+gameLoop();
+</script>
+
+</body>
+</html>

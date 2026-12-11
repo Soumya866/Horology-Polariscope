@@ -1,0 +1,683 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horology Polariscope - Level 1</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#101321;color:white;font-family:Arial,sans-serif;padding:15px}
+header{max-width:1000px;margin:auto;padding:18px;display:flex;justify-content:space-between;align-items:center;background:#20283b;border-bottom:3px solid #d7a84e}
+h1{color:#f5c66b;font-size:23px}
+header p{color:#aebbd0;margin-top:7px;font-size:12px}
+.container{max-width:1000px;margin:20px auto;position:relative}
+.hud{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:15px;background:#252e42;color:#f5ca76;font-weight:bold;font-size:14px}
+canvas{display:block;width:100%;background:#151d30;border:2px solid #c49a50}
+.controls{background:#252e42;padding:15px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:15px;color:#d4dced;font-size:13px;line-height:1.8}
+button{padding:12px 22px;background:#e5b45c;color:#171b28;border:none;border-radius:5px;font-weight:bold;cursor:pointer}
+button:hover{background:#ffdb8a}
+.overlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:85%;max-width:450px;padding:30px;text-align:center;background:rgba(13,19,34,.97);border:2px solid #e5b45c;border-radius:12px;z-index:5}
+.overlay h2{color:#f5ca76;margin-bottom:15px}
+.overlay p{line-height:1.6;color:#d4dced;margin-bottom:20px}
+.hidden{display:none}
+@media(max-width:600px){
+header{flex-direction:column;gap:10px;text-align:center}
+h1{font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>HOROLOGY POLARISCOPE</h1>
+        <p>LEVEL 1 : POLARISCOPE AWAKENING</p>
+    </div>
+    <div>✦ ADVENTURE WORLD ✦</div>
+</header>
+
+<div class="container">
+    <div class="hud">
+        <span>PHASE: <span id="phase">1 / 4</span></span>
+        <span>SCORE: <span id="score">0</span></span>
+        <span>LIVES: <span id="lives">3</span></span>
+        <span id="objective">Collect 5 crystals</span>
+    </div>
+
+    <canvas id="game" width="900" height="540"></canvas>
+
+    <div class="controls">
+        <div>
+            MOVE: A / D or Arrow Keys<br>
+            JUMP: SPACE<br>
+            ROTATE MIRROR: E or Mouse Click<br>
+            INTERACT: F<br>
+            RESTART: R
+        </div>
+        <button onclick="restartLevel()">RESTART LEVEL</button>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">THE FORGOTTEN WATCH</h2>
+        <p id="overlayText">
+            Enter the ancient pocketwatch world.
+            Collect five energy crystals and unlock the mysterious gate.
+        </p>
+        <button id="startButton" onclick="startPhase()">START ADVENTURE</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+let phase = 1;
+let score = 0;
+let lives = 3;
+let running = false;
+let completed = false;
+let keys = {};
+let frame = 0;
+let mirrorAngle = 0;
+let revealed = false;
+let activated = [false,false];
+
+const player = {
+    x:60,y:420,w:30,h:42,
+    vx:0,vy:0,speed:4,jump:-12,grounded:false
+};
+
+let crystals = [];
+
+const platforms = [
+    {x:0,y:490,w:900,h:50},
+    {x:150,y:410,w:150,h:15},
+    {x:370,y:345,w:160,h:15},
+    {x:620,y:410,w:150,h:15}
+];
+
+function setMessage(title,text,button){
+    running=false;
+    $("overlayTitle").textContent=title;
+    $("overlayText").textContent=text;
+    $("startButton").textContent=button;
+    $("overlay").classList.remove("hidden");
+}
+
+function hideMessage(){
+    $("overlay").classList.add("hidden");
+}
+
+function updateHUD(){
+    $("phase").textContent=phase+" / 4";
+    $("score").textContent=score;
+    $("lives").textContent=lives;
+}
+
+function resetPlayer(){
+    player.x=60;
+    player.y=420;
+    player.vx=0;
+    player.vy=0;
+    player.grounded=false;
+}
+
+function makeCrystals(){
+    crystals=[
+        {x:180,y:375,taken:false},
+        {x:260,y:375,taken:false},
+        {x:400,y:305,taken:false},
+        {x:490,y:305,taken:false},
+        {x:700,y:375,taken:false}
+    ];
+}
+
+function restartLevel(){
+    phase=1;
+    score=0;
+    lives=3;
+    completed=false;
+    mirrorAngle=0;
+    revealed=false;
+    activated=[false,false];
+
+    $("startButton").disabled=false;
+    $("startButton").onclick=startPhase;
+
+    makeCrystals();
+    resetPlayer();
+    updateHUD();
+
+    setMessage(
+        "THE FORGOTTEN WATCH",
+        "Collect five glowing crystals to unlock the ancient watch gate.",
+        "START ADVENTURE"
+    );
+}
+
+function startPhase(){
+    hideMessage();
+    running=true;
+    completed=false;
+    resetPlayer();
+
+    if(phase===1){
+        makeCrystals();
+        $("objective").textContent="Collect 5 crystals";
+    }
+
+    if(phase===2){
+        mirrorAngle=0;
+        $("objective").textContent="Direct light into the crystal";
+    }
+
+    if(phase===3){
+        revealed=false;
+        $("objective").textContent="Reveal the invisible platforms";
+    }
+
+    if(phase===4){
+        mirrorAngle=0;
+        activated=[false,false];
+        $("objective").textContent="Activate both guardians";
+    }
+
+    updateHUD();
+}
+
+function nextPhase(){
+    if(phase<4){
+        phase++;
+
+        const descriptions={
+            2:[
+                "LIGHT WEAVER",
+                "A magical mirror controls the light beam. Rotate it until the beam reaches the glowing crystal. Stand near the mirror and press F.",
+                "START PHASE 2"
+            ],
+            3:[
+                "INVISIBLE PATHWAYS",
+                "The glass bridges have disappeared! Press E to activate polarized light and reveal the hidden platforms. Cross the chamber to the exit.",
+                "START PHASE 3"
+            ],
+            4:[
+                "THE TWIN GUARDIANS",
+                "Two ancient guardians protect the watch gate. Activate the left guardian at 90 degrees and the right guardian at 180 degrees. Press F near each one.",
+                "START PHASE 4"
+            ]
+        };
+
+        setMessage(...descriptions[phase]);
+    }else{
+        completed=true;
+
+        setMessage(
+            "LEVEL 1 COMPLETED!",
+            "You have awakened the ancient Horology Polariscope! All four phases are complete. Final score: "+score+". Returning to dashboard...",
+            "RETURNING..."
+        );
+
+        $("startButton").disabled=true;
+
+        setTimeout(()=>{
+            window.location.href="./index.html";
+        },2000);
+    }
+
+    updateHUD();
+}
+
+function restartAndStart(){
+    $("startButton").onclick=startPhase;
+    restartLevel();
+    startPhase();
+}
+
+function finishPhase(){
+    if(completed)return;
+
+    completed=true;
+    running=false;
+
+    if(phase===4){
+        setMessage(
+            "LEVEL 1 COMPLETED!",
+            "Excellent! You have completed all four phases. Returning to dashboard...",
+            "RETURNING..."
+        );
+
+        $("startButton").disabled=true;
+
+        setTimeout(()=>{
+            window.location.href="./index.html";
+        },2000);
+
+    }else{
+        setMessage(
+            "PHASE "+phase+" COMPLETED!",
+            "Excellent! You have solved the challenge and unlocked the next part of the watch.",
+            "NEXT PHASE"
+        );
+
+        $("startButton").onclick=()=>{
+            $("startButton").onclick=startPhase;
+            nextPhase();
+        };
+    }
+}
+
+function loseLife(){
+    lives--;
+    updateHUD();
+
+    if(lives<=0){
+        running=false;
+        completed=true;
+
+        $("startButton").onclick=restartAndStart;
+
+        setMessage(
+            "ADVENTURE FAILED",
+            "You have lost all your lives. Restart the level and try again.",
+            "RESTART LEVEL"
+        );
+    }else{
+        resetPlayer();
+    }
+}
+
+// Keyboard controls
+document.addEventListener("keydown",e=>{
+    const key=e.key.toLowerCase();
+
+    if(["arrowleft","arrowright","arrowup"," "].includes(key)){
+        e.preventDefault();
+    }
+
+    if(keys[key])return;
+    keys[key]=true;
+
+    if(!running)return;
+
+    if(key==="e")useSpecial();
+    if(key==="f")interact();
+    if(key==="r")restartLevel();
+});
+
+document.addEventListener("keyup",e=>{
+    keys[e.key.toLowerCase()]=false;
+});
+
+// Player movement
+function movePlayer(){
+    player.vx=0;
+
+    if(keys["a"]||keys["arrowleft"])player.vx=-player.speed;
+    if(keys["d"]||keys["arrowright"])player.vx=player.speed;
+
+    player.x+=player.vx;
+
+    if((keys[" "]||keys["w"]||keys["arrowup"])&&player.grounded){
+        player.vy=player.jump;
+        player.grounded=false;
+    }
+
+    const previousBottom=player.y+player.h;
+
+    player.vy+=0.55;
+    player.y+=player.vy;
+    player.grounded=false;
+
+    for(const p of platforms){
+        const touching=player.x+player.w>p.x&&player.x<p.x+p.w;
+
+        if(touching&&player.vy>=0&&previousBottom<=p.y&&player.y+player.h>=p.y){
+            player.y=p.y-player.h;
+            player.vy=0;
+            player.grounded=true;
+        }
+    }
+
+    player.x=Math.max(0,Math.min(870,player.x));
+
+    if(player.y>600)loseLife();
+}
+
+function distance(x,y){
+    return Math.hypot(
+        player.x+player.w/2-x,
+        player.y+player.h/2-y
+    );
+}
+
+// Phase 1: Collect crystals
+function collectCrystals(){
+    let count=0;
+
+    for(const c of crystals){
+        if(!c.taken&&distance(c.x,c.y)<30){
+            c.taken=true;
+            score+=100;
+            updateHUD();
+        }
+
+        if(c.taken)count++;
+    }
+
+    $("objective").textContent="Crystals collected: "+count+" / 5";
+
+    if(count===5)finishPhase();
+}
+
+// Special mechanics
+function useSpecial(){
+    if(phase===2||phase===4){
+        mirrorAngle=(mirrorAngle+45)%360;
+        $("objective").textContent="Mirror angle: "+mirrorAngle+"°";
+    }
+
+    if(phase===3){
+        revealed=!revealed;
+
+        $("objective").textContent=revealed
+            ?"Hidden platforms revealed! Cross the bridge!"
+            :"Platforms hidden! Press E to reveal them.";
+    }
+}
+
+// Phase 2 and 4 interaction
+function interact(){
+    if(phase===2){
+        if(distance(450,410)>100){
+            $("objective").textContent="Move closer to the mirror!";
+            return;
+        }
+
+        if(mirrorAngle===90){
+            score+=300;
+            updateHUD();
+            finishPhase();
+        }else{
+            $("objective").textContent="Incorrect! Find the correct mirror angle.";
+        }
+    }
+
+    if(phase===4){
+        const nodes=[
+            {x:220,y:445,angle:90},
+            {x:680,y:445,angle:180}
+        ];
+
+        nodes.forEach((n,i)=>{
+            if(!activated[i]&&distance(n.x,n.y)<85){
+                if(mirrorAngle===n.angle){
+                    activated[i]=true;
+                    score+=250;
+                    updateHUD();
+                }else{
+                    $("objective").textContent="Guardian "+(i+1)+" requires "+n.angle+"°!";
+                }
+            }
+        });
+
+        const count=activated.filter(Boolean).length;
+        $("objective").textContent="Guardians activated: "+count+" / 2";
+
+        if(count===2)finishPhase();
+    }
+}
+
+// Phase 3 exit
+function checkExit(){
+    if(phase===3&&revealed&&player.x>820&&player.y+player.h>=440){
+        score+=400;
+        updateHUD();
+        finishPhase();
+    }
+}
+
+// Drawing background
+function background(){
+    const g=ctx.createLinearGradient(0,0,0,540);
+    g.addColorStop(0,"#14263d");
+    g.addColorStop(1,"#302137");
+
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,900,540);
+
+    for(let i=0;i<45;i++){
+        const x=(i*137)%900;
+        const y=(i*79)%350;
+        ctx.fillStyle="#9bcce7";
+        ctx.fillRect(x,y,2,2);
+    }
+
+    gear(110,125,65);
+    gear(790,130,85);
+    gear(455,105,40);
+}
+
+function gear(x,y,r){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.strokeStyle="#987347";
+    ctx.lineWidth=9;
+
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0,0,r*.5,0,Math.PI*2);
+    ctx.stroke();
+
+    for(let i=0;i<12;i++){
+        ctx.rotate(Math.PI/6);
+        ctx.fillStyle="#987347";
+        ctx.fillRect(-5,-r-10,10,20);
+    }
+
+    ctx.restore();
+}
+
+// Platforms
+function drawPlatforms(){
+    for(const p of platforms){
+        ctx.fillStyle="#654a3c";
+        ctx.fillRect(p.x,p.y,p.w,p.h);
+        ctx.fillStyle="#e5b45c";
+        ctx.fillRect(p.x,p.y,p.w,4);
+    }
+
+    if(phase===3&&revealed){
+        ctx.shadowBlur=18;
+        ctx.shadowColor="#58edfa";
+        ctx.fillStyle="#43c9df";
+        ctx.fillRect(300,430,110,12);
+        ctx.fillRect(460,365,100,12);
+        ctx.fillRect(600,430,110,12);
+        ctx.shadowBlur=0;
+    }
+}
+
+// Player
+function drawPlayer(){
+    ctx.fillStyle="#4be2cf";
+    ctx.fillRect(player.x,player.y,player.w,player.h);
+
+    ctx.fillStyle="#eaffff";
+    ctx.fillRect(player.x+6,player.y+9,6,6);
+    ctx.fillRect(player.x+19,player.y+9,6,6);
+
+    ctx.fillStyle="#173b48";
+    ctx.fillRect(player.x+8,player.y+28,15,5);
+
+    ctx.fillStyle="#e5b45c";
+    ctx.fillRect(player.x+4,player.y-6,22,6);
+}
+
+// Crystal animation
+function drawCrystals(){
+    for(const c of crystals){
+        if(c.taken)continue;
+
+        ctx.save();
+        ctx.translate(c.x,c.y);
+        ctx.shadowBlur=18;
+        ctx.shadowColor="#40f4ff";
+        ctx.fillStyle="#50e8f0";
+
+        ctx.beginPath();
+        ctx.moveTo(0,-13);
+        ctx.lineTo(10,0);
+        ctx.lineTo(0,13);
+        ctx.lineTo(-10,0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+// Phase 2 mirror and light beam
+function drawMirror(){
+    const x=450;
+    const y=280;
+
+    ctx.fillStyle="#5b9db4";
+    ctx.globalAlpha=.3;
+    ctx.fillRect(x-100,y-60,200,120);
+    ctx.globalAlpha=1;
+
+    ctx.strokeStyle="#80dff0";
+    ctx.lineWidth=3;
+    ctx.strokeRect(x-100,y-60,200,120);
+
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(mirrorAngle*Math.PI/180);
+    ctx.shadowBlur=18;
+    ctx.shadowColor="#fff28c";
+    ctx.fillStyle="#e6eaff";
+    ctx.fillRect(-7,-65,14,130);
+    ctx.restore();
+
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#5ff5ff";
+    ctx.beginPath();
+    ctx.arc(450,150,18,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#fff";
+    ctx.font="bold 15px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("LIGHT TARGET",450,115);
+    ctx.fillText("MIRROR: "+mirrorAngle+"°",450,380);
+}
+
+// Phase 3 exit
+function drawExit(){
+    ctx.fillStyle="#d3a84f";
+    ctx.fillRect(820,420,55,70);
+
+    ctx.fillStyle="#fff0ae";
+    ctx.fillRect(830,430,35,60);
+
+    ctx.fillStyle="#fff";
+    ctx.font="12px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("EXIT",847,405);
+}
+
+// Phase 4 guardians
+function drawGuardians(){
+    const nodes=[
+        {x:220,y:445},
+        {x:680,y:445}
+    ];
+
+    nodes.forEach((n,i)=>{
+        ctx.beginPath();
+        ctx.arc(n.x,n.y,25,0,Math.PI*2);
+
+        ctx.fillStyle=activated[i]?"#4df5c1":"#b47a43";
+        ctx.fill();
+
+        ctx.strokeStyle="#fff0bc";
+        ctx.lineWidth=3;
+        ctx.stroke();
+
+        ctx.fillStyle="#fff";
+        ctx.font="bold 13px Arial";
+        ctx.textAlign="center";
+        ctx.fillText("GUARDIAN "+(i+1),n.x,n.y-40);
+    });
+
+    if(activated[0]&&activated[1]){
+        ctx.fillStyle="#5fffc5";
+        ctx.fillRect(400,390,100,10);
+    }
+}
+
+// Main drawing
+function draw(){
+    frame++;
+    background();
+    drawPlatforms();
+
+    if(phase===1)drawCrystals();
+    if(phase===2)drawMirror();
+
+    if(phase===3){
+        drawExit();
+
+        if(revealed){
+            ctx.fillStyle="#69eaff";
+            ctx.font="bold 15px Arial";
+            ctx.textAlign="center";
+            ctx.fillText("BRIDGE REVEALED",450,250);
+        }
+    }
+
+    if(phase===4){
+        drawMirror();
+        drawGuardians();
+    }
+
+    drawPlayer();
+
+    ctx.fillStyle="#fff";
+    ctx.font="13px Arial";
+    ctx.textAlign="left";
+    ctx.fillText("ANCIENT WATCH WORLD",20,28);
+}
+
+// Mouse control
+canvas.addEventListener("click",()=>{
+    if(running&&(phase===2||phase===3||phase===4)){
+        useSpecial();
+    }
+});
+
+// Game loop
+function gameLoop(){
+    if(running){
+        movePlayer();
+
+        if(running&&phase===1)collectCrystals();
+        if(running&&phase===3)checkExit();
+    }
+
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// Initial setup
+makeCrystals();
+updateHUD();
+gameLoop();
+</script>
+</body>
+</html>
